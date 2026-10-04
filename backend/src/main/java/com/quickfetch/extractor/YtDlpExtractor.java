@@ -44,9 +44,12 @@ public class YtDlpExtractor implements MediaExtractor {
                 "--skip-download",
                 "--no-warnings",
                 "--extractor-retries", "3",
-                "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-                url.toString()
+                "--extractor-args", "youtube:player_client=android,web",
+                "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
         ));
+
+        appendCookieArgs(args);
+        args.add(url.toString());
 
         File tmpDir = new File(props.storageDir(), "meta");
         tmpDir.mkdirs();
@@ -56,6 +59,7 @@ public class YtDlpExtractor implements MediaExtractor {
                     args, tmpDir, Duration.ofSeconds(props.metadataTimeoutSeconds()), null);
 
             if (res.exitCode() != 0) {
+                log.warn("yt-dlp metadata extraction failed with stderr: {}", res.stderrTail());
                 throw mapYtDlpFailure(res.stderrTail());
             }
             return parseJson(res.stdoutTail());
@@ -71,12 +75,36 @@ public class YtDlpExtractor implements MediaExtractor {
         }
     }
 
+    public static void appendCookieArgs(List<String> args) {
+        String cookiesEnv = System.getenv("YTDLP_COOKIES");
+        String cookiesFile = System.getenv("COOKIES_FILE");
+        if (cookiesFile != null && new File(cookiesFile).exists()) {
+            args.add("--cookies");
+            args.add(cookiesFile);
+        } else if (new File("cookies.txt").exists()) {
+            args.add("--cookies");
+            args.add(new File("cookies.txt").getAbsolutePath());
+        } else if (cookiesEnv != null && !cookiesEnv.isBlank()) {
+            File f = new File(System.getProperty("java.io.tmpdir"), "ytdlp_cookies.txt");
+            try {
+                java.nio.file.Files.writeString(f.toPath(), cookiesEnv, java.nio.charset.StandardCharsets.UTF_8);
+                args.add("--cookies");
+                args.add(f.getAbsolutePath());
+            } catch (Exception ignored) {}
+        }
+    }
+
     private AppException mapYtDlpFailure(String stderr) {
         String s = stderr == null ? "" : stderr.toLowerCase();
-        if (s.contains("private") || s.contains("login") || s.contains("sign in")
-                || s.contains("age") && s.contains("restrict")) {
+        if (s.contains("bot") || s.contains("sign in to confirm you’re not a bot")
+                || s.contains("sign in to confirm you're not a bot")) {
             return new AppException(AppErrorCode.PRIVATE_CONTENT,
-                    "This content requires login or is restricted.");
+                    "YouTube requested bot verification for this server IP. You can add cookies via YTDLP_COOKIES env var.");
+        }
+        if (s.contains("private") || s.contains("login") || s.contains("sign in")
+                || (s.contains("age") && s.contains("restrict"))) {
+            return new AppException(AppErrorCode.PRIVATE_CONTENT,
+                    "This content requires login or is restricted. You can provide cookies via YTDLP_COOKIES.");
         }
         if (s.contains("unable to download webpage") || s.contains("http error 403")
                 || s.contains("http error 404") || s.contains("not found")) {

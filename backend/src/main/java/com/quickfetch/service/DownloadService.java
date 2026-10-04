@@ -2,6 +2,7 @@ package com.quickfetch.service;
 
 import com.quickfetch.config.AppProperties;
 import com.quickfetch.exception.AppException;
+import com.quickfetch.extractor.YtDlpExtractor;
 import com.quickfetch.model.*;
 import com.quickfetch.policy.DownloadPolicy;
 import com.quickfetch.policy.MediaAccessPolicy;
@@ -241,6 +242,9 @@ public class DownloadService {
             args.add(loc);
         }
         args.add("--no-playlist");
+        args.add("--extractor-args");
+        args.add("youtube:player_client=android,web");
+        YtDlpExtractor.appendCookieArgs(args);
         args.add("--user-agent");
         args.add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
         args.add("-f");

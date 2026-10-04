@@ -5,7 +5,16 @@ import { AppError, ErrorCode } from '../errors.js';
 import { run } from '../util/safeProcess.js';
 
 export async function extractMetadata(url) {
-  const args = [CONFIG.ytdlpBinary, '--no-playlist', '--dump-single-json', '--skip-download', '--no-warnings', url];
+  const args = [
+    CONFIG.ytdlpBinary,
+    '--no-playlist',
+    '--dump-single-json',
+    '--skip-download',
+    '--no-warnings',
+    '--extractor-args',
+    'youtube:player_client=android,web',
+    url
+  ];
   const tmpDir = `${CONFIG.storageDir}/meta`;
   fs.mkdirSync(tmpDir, { recursive: true });
 
