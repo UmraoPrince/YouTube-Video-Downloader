@@ -1,7 +1,7 @@
 // Thin API client for the QuickFetch backend. Every response is the unified envelope:
 // { success: true, data } or { success: false, error: { code, message } }.
 
-const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8787';
+const BASE = import.meta.env.VITE_API_BASE || '';
 
 async function request(path, options = {}) {
   const res = await fetch(BASE + path, {

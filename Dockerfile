@@ -1,7 +1,21 @@
 # ==========================================
-# Stage 1: Build the Spring Boot application
+# Stage 1: Build the React Frontend
 # ==========================================
-FROM maven:3.9.9-eclipse-temurin-21-jammy AS builder
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app/frontend
+
+COPY frontend/package*.json ./
+RUN npm ci || npm install
+
+COPY frontend/ ./
+ENV VITE_API_BASE=""
+RUN npm run build
+
+# ==========================================
+# Stage 2: Build the Spring Boot Backend
+# ==========================================
+FROM maven:3.9.9-eclipse-temurin-21-jammy AS backend-builder
 
 WORKDIR /build
 
@@ -9,12 +23,17 @@ WORKDIR /build
 COPY backend/pom.xml .
 RUN mvn dependency:go-offline -B
 
-# Copy backend source and compile
+# Copy backend source
 COPY backend/src ./src
+
+# Copy compiled frontend dist into Spring Boot static resources
+COPY --from=frontend-builder /app/frontend/dist ./src/main/resources/static
+
+# Build production jar
 RUN mvn clean package -DskipTests -B
 
 # ==========================================
-# Stage 2: Production runtime image
+# Stage 3: Production runtime image
 # ==========================================
 FROM eclipse-temurin:21-jre-jammy
 
@@ -38,8 +57,8 @@ WORKDIR /app
 # Ensure directories for media temporary storage exist
 RUN mkdir -p /tmp/quickfetch /app/storage && chmod 777 /tmp/quickfetch /app/storage
 
-# Copy built JAR from builder stage
-COPY --from=builder /build/target/quickfetch-backend-*.jar /app/app.jar
+# Copy built JAR containing both Backend & Frontend from builder stage
+COPY --from=backend-builder /build/target/quickfetch-backend-*.jar /app/app.jar
 
 # Render injects $PORT (defaults to 8080 if running locally or standalone)
 ENV PORT=8080 \
