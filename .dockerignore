@@ -1,0 +1,9 @@
+frontend/node_modules/
+frontend/dist/
+backend/target/
+reference/node_modules/
+.git/
+.gitignore
+.idea/
+*.md
+*.log

@@ -1,0 +1,22 @@
+# Java & Maven
+target/
+**/target/
+*.class
+
+# Node & NPM
+node_modules/
+**/node_modules/
+dist/
+dist-ssr/
+
+# IDE & Editor
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS & Logs
+*.log
+.DS_Store
+Thumbs.db
