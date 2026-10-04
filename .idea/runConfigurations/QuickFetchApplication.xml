@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="QuickFetchApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+    <module name="quickfetch-backend" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.quickfetch.QuickFetchApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+  <configuration default="false" name="QuickFetchApplication (Application)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.quickfetch.QuickFetchApplication" />
+    <module name="quickfetch-backend" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

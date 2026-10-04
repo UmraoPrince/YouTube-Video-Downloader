@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: quickfetch-backend
+
+# ---- QuickFetch business configuration (centralized, no magic numbers in code) ----
+quickfetch:
+  # Paths
+  storage-dir: ${QUICKFETCH_STORAGE_DIR:${java.io.tmpdir}/quickfetch}
+
+  # Access policy: the highest height (px) FREE users may download. Above this is PREMIUM.
+  free-max-height: 720
+
+  # Concurrency / rate limits (anonymous MVP -> keyed by client IP)
+  max-active-jobs-per-client: 2
+  max-concurrent-workers: 2          # worker pool size for extraction/processing
+  queue-capacity: 50                 # bounded job queue
+  max-requests-per-minute-per-client: 10   # analyze + create combined
+
+  # Resource limits
+  max-file-size-bytes: 2147483648    # 2 GB
+  max-media-duration-seconds: 3600   # 1 hour
+  process-timeout-seconds: 900       # hard cap on any single yt-dlp/ffmpeg process
+  metadata-timeout-seconds: 60       # cap on metadata (analyze) extraction
+  cleanup-interval-seconds: 60       # how often the expiry sweep runs
+
+  # Retention
+  completed-job-retention-minutes: 15   # keep finished files this long, then EXPIRED + delete
+  stale-job-grace-seconds: 120          # on startup, jobs active longer than this are considered stale
+
+  # Retries (transient failures only)
+  max-retries: 2
+
+  # External binaries
+  ytdlp-binary: ${QUICKFETCH_YTDLP:yt-dlp}
+  ffmpeg-binary: ${QUICKFETCH_FFMPEG:C:/Users/Prince/AppData/Local/ffmpeg-bin/ffmpeg-7.1-essentials_build/bin/ffmpeg.exe}
+  ffprobe-binary: ${QUICKFETCH_FFPROBE:C:/Users/Prince/AppData/Local/ffmpeg-bin/ffmpeg-7.1-essentials_build/bin/ffprobe.exe}
+
+logging:
+  level:
+    com.quickfetch: INFO
