@@ -1,0 +1,9 @@
+target/
+.git/
+.gitignore
+.idea/
+*.md
+*.log
+.mvn/
+mvnw
+mvnw.cmd

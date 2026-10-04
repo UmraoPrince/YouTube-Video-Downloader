@@ -1,7 +1,0 @@
-com\quickfetch\model\DownloadJobStateMachineTest.class
-com\quickfetch\service\FilenameSanitizerTest.class
-com\quickfetch\policy\DownloadPolicyTest.class
-com\quickfetch\policy\MediaAccessPolicyTest.class
-com\quickfetch\validation\PlatformDetectorTest.class
-com\quickfetch\validation\FormatNormalizerTest.class
-com\quickfetch\validation\UrlValidatorTest.class
