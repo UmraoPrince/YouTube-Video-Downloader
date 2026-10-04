@@ -81,13 +81,30 @@ public class YtDlpExtractor implements MediaExtractor {
         if (cookiesFile != null && new File(cookiesFile).exists()) {
             args.add("--cookies");
             args.add(cookiesFile);
-        } else if (new File("cookies.txt").exists()) {
+            return;
+        }
+        if (new File("/app/cookies.txt").exists()) {
+            args.add("--cookies");
+            args.add("/app/cookies.txt");
+            return;
+        }
+        if (new File("cookies.txt").exists()) {
             args.add("--cookies");
             args.add(new File("cookies.txt").getAbsolutePath());
-        } else if (cookiesEnv != null && !cookiesEnv.isBlank()) {
+            return;
+        }
+        if (cookiesEnv != null && !cookiesEnv.isBlank()) {
             File f = new File(System.getProperty("java.io.tmpdir"), "ytdlp_cookies.txt");
             try {
-                java.nio.file.Files.writeString(f.toPath(), cookiesEnv, java.nio.charset.StandardCharsets.UTF_8);
+                String content = cookiesEnv.trim();
+                // Check if the cookie content is base64 encoded
+                if (!content.contains("\t") && !content.contains("\n") && content.length() > 50) {
+                    try {
+                        byte[] decoded = java.util.Base64.getDecoder().decode(content);
+                        content = new String(decoded, java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (Exception ignored) {}
+                }
+                java.nio.file.Files.writeString(f.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
                 args.add("--cookies");
                 args.add(f.getAbsolutePath());
             } catch (Exception ignored) {}

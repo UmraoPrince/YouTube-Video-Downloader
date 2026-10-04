@@ -18,13 +18,17 @@ RUN mvn clean package -DskipTests -B
 # ==========================================
 FROM eclipse-temurin:21-jre-jammy
 
-# Install curl, ca-certificates, python3 (for yt-dlp), and ffmpeg (includes ffprobe)
+# Install curl, ca-certificates, python3 (for yt-dlp), ffmpeg (includes ffprobe), and nodejs (for YouTube JS challenge solving)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         curl \
         ca-certificates \
         python3 \
-        ffmpeg && \
+        ffmpeg \
+        gnupg && \
+    curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    node --version && \
     curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && \
     chmod a+rx /usr/local/bin/yt-dlp && \
     yt-dlp --version && \
