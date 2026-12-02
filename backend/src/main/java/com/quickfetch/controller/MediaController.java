@@ -4,6 +4,7 @@ import com.quickfetch.model.ApiResponse;
 import com.quickfetch.model.MediaInfo;
 import com.quickfetch.model.dto.AnalyzeRequest;
 import com.quickfetch.service.MediaService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -23,8 +24,9 @@ public class MediaController {
 
     @PostMapping("/analyze")
     public ApiResponse<MediaInfo> analyze(@RequestBody AnalyzeRequest req,
-                                          @RequestHeader(value = "X-Forwarded-For", required = false) String xff) {
-        String clientKey = ClientKeys.resolve(xff);
+                                          @RequestHeader(value = "X-Forwarded-For", required = false) String xff,
+                                          HttpServletRequest request) {
+        String clientKey = ClientKeys.resolve(xff, request.getRemoteAddr());
         return ApiResponse.ok(mediaService.analyze(req.getUrl(), clientKey));
     }
 }

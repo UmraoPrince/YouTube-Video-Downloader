@@ -11,12 +11,16 @@ import com.quickfetch.model.dto.DownloadStatusResponse;
 import com.quickfetch.repository.JobRepository;
 import com.quickfetch.service.CleanupService;
 import com.quickfetch.service.DownloadService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
 
 /** Thin controller for the download lifecycle (Section 58). */
 @RestController
@@ -35,8 +39,9 @@ public class DownloadController {
 
     @PostMapping
     public ApiResponse<CreateDownloadResponse> create(@RequestBody CreateDownloadRequest req,
-                                                      @RequestHeader(value = "X-Forwarded-For", required = false) String xff) {
-        String clientKey = ClientKeys.resolve(xff);
+                                                      @RequestHeader(value = "X-Forwarded-For", required = false) String xff,
+                                                      HttpServletRequest request) {
+        String clientKey = ClientKeys.resolve(xff, request.getRemoteAddr());
         DownloadJob job = downloadService.create(req.getMediaId(), req.getFormatId(),
                 req.getQuality(), req.getContainer(), clientKey);
         return ApiResponse.ok(new CreateDownloadResponse(job.getJobId(), job.getStatus().name()));
@@ -64,7 +69,8 @@ public class DownloadController {
 
     /** Streams the validated output file without loading it fully into RAM (Section 43/44). */
     @GetMapping("/{jobId}/file")
-    public ResponseEntity<Resource> file(@PathVariable String jobId) {
+    public ResponseEntity<Resource> file(@PathVariable String jobId,
+                                         @RequestParam(value = "inline", defaultValue = "false") boolean inline) {
         DownloadJob job = requireJob(jobId);
         if (job.getStatus() == JobStatus.EXPIRED) {
             throw new AppException(AppErrorCode.JOB_EXPIRED, "This file has expired and been removed.");
@@ -79,9 +85,11 @@ public class DownloadController {
         Resource resource = new FileSystemResource(f);
         String filename = job.getOutputFilename() == null ? "media" : job.getOutputFilename();
         MediaType mt = contentTypeFor(filename);
+        ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(filename, StandardCharsets.UTF_8)
+                .build();
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + filename.replace("\"", "") + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentType(mt)
                 .contentLength(f.length())
                 .body(resource);

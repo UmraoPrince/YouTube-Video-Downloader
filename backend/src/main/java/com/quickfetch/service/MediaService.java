@@ -19,6 +19,8 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -29,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MediaService {
 
     private static final Logger log = LoggerFactory.getLogger(MediaService.class);
-    private static final long CACHE_TTL_MS = 5 * 60 * 1000L; // 5 min TTL (Section 28)
+    private static final long CACHE_TTL_MS = 15 * 60 * 1000L; // 15 min TTL for fast repeat lookups
 
     private final UrlValidator urlValidator;
     private final PlatformDetector platformDetector;
@@ -40,9 +42,11 @@ public class MediaService {
     private final RateLimiter rateLimiter;
     private final AppProperties props;
 
-    /** Simple TTL cache keyed by SHA-256 of normalized URL. */
+    /** Simple TTL cache keyed by SHA-256 of canonical URL. */
     private record CacheEntry(MediaInfo info, long expiresAtMs) {}
     private final ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    /** Single-flight map so concurrent analyzes of the same URL share one yt-dlp call. */
+    private final ConcurrentHashMap<String, CompletableFuture<MediaInfo>> inFlight = new ConcurrentHashMap<>();
 
     public MediaService(UrlValidator urlValidator, PlatformDetector platformDetector,
                         MediaExtractor extractor, FormatNormalizer normalizer,
@@ -70,8 +74,8 @@ public class MediaService {
                     "This platform isn't supported yet. Try a YouTube, Instagram or Facebook link.");
         }
 
-        // Cache check on normalized URL hash (Section 28/29).
-        String key = sha256(normalizeUrl(uri));
+        // Cache check on canonical URL hash (Section 28/29).
+        String key = sha256(normalizeUrl(uri, platform));
         CacheEntry hit = cache.get(key);
         long now = System.currentTimeMillis();
         if (hit != null && hit.expiresAtMs() > now) {
@@ -79,32 +83,61 @@ public class MediaService {
             return refreshMediaId(hit.info());
         }
 
-        // Extract with limited retries on transient failures only (Section 32).
-        MediaExtractor.ExtractionResult result = extractWithRetry(uri, platform);
-
-        List<MediaFormat> formats = normalizer.normalize(result.rawFormats());
-        AccessLevel level = AccessLevel.FREE; // MVP
-        for (MediaFormat f : formats) {
-            boolean premium = f.getType() != null && "VIDEO".equalsIgnoreCase(f.getType())
-                    && f.getHeight() != null
-                    && accessPolicy.isPremiumLocked(f.getHeight(), level);
-            f.setPremium(premium);
+        // Single-flight deduplication: share in-progress extraction for identical URLs.
+        CompletableFuture<MediaInfo> newFuture = new CompletableFuture<>();
+        CompletableFuture<MediaInfo> existing = inFlight.putIfAbsent(key, newFuture);
+        if (existing != null) {
+            try {
+                return refreshMediaId(existing.join());
+            } catch (CompletionException ce) {
+                if (ce.getCause() instanceof AppException ae) throw ae;
+                throw new AppException(AppErrorCode.CONTENT_UNAVAILABLE, "We couldn't analyze this media right now.", true, ce);
+            }
         }
 
-        MediaInfo info = new MediaInfo();
-        info.setMediaId("M-" + UUID.randomUUID());
-        info.setPlatform(platform.name());
-        info.setTitle(result.title());
-        info.setThumbnail(result.thumbnail());
-        info.setDuration(result.durationSeconds());
-        info.setFormats(formats);
-        info.setCreatedAtEpochMs(now);
-        info.setSourceUrl(uri.toString()); // server-side only, used by the extractor later
+        try {
+            MediaExtractor.ExtractionResult result = extractWithRetry(uri, platform);
 
-        mediaRepo.save(info);
-        cache.put(key, new CacheEntry(info, now + CACHE_TTL_MS));
-        log.info("analyzed {} platform={} formats={}", info.getMediaId(), platform, formats.size());
-        return info;
+            if (props.maxMediaDurationSeconds() > 0 && result.durationSeconds() != null
+                    && result.durationSeconds() > props.maxMediaDurationSeconds()) {
+                throw new AppException(AppErrorCode.CONTENT_UNAVAILABLE,
+                        "This media exceeds the maximum allowed duration.");
+            }
+
+            List<MediaFormat> formats = normalizer.normalize(result.rawFormats());
+            AccessLevel level = AccessLevel.FREE; // MVP
+            for (MediaFormat f : formats) {
+                boolean premium = f.getType() != null && "VIDEO".equalsIgnoreCase(f.getType())
+                        && f.getHeight() != null
+                        && accessPolicy.isPremiumLocked(f.getHeight(), level);
+                f.setPremium(premium);
+            }
+
+            long doneAt = System.currentTimeMillis();
+            MediaInfo info = new MediaInfo();
+            info.setMediaId("M-" + UUID.randomUUID());
+            info.setPlatform(platform.name());
+            info.setTitle(result.title());
+            info.setThumbnail(result.thumbnail());
+            info.setDuration(result.durationSeconds());
+            info.setFormats(formats);
+            info.setCreatedAtEpochMs(doneAt);
+            info.setSourceUrl(uri.toString()); // server-side only, used by the extractor later
+
+            mediaRepo.save(info);
+            if (cache.size() > 500) {
+                cache.entrySet().removeIf(e -> e.getValue().expiresAtMs() <= doneAt);
+            }
+            cache.put(key, new CacheEntry(info, doneAt + CACHE_TTL_MS));
+            log.info("analyzed {} platform={} formats={}", info.getMediaId(), platform, formats.size());
+            newFuture.complete(info);
+            return info;
+        } catch (Throwable t) {
+            newFuture.completeExceptionally(t);
+            throw t;
+        } finally {
+            inFlight.remove(key, newFuture);
+        }
     }
 
     private MediaExtractor.ExtractionResult extractWithRetry(URI uri, Platform platform) {
@@ -139,8 +172,14 @@ public class MediaService {
         return copy;
     }
 
-    /** Normalize URL for stable hashing: lowercase host, drop fragment, trim default ports. */
-    private String normalizeUrl(URI uri) {
+    /** Canonicalize URL for cache hits (strips YouTube tracking params like si= / feature=). */
+    private String normalizeUrl(URI uri, Platform platform) {
+        if (platform == Platform.YOUTUBE) {
+            String ytId = extractYoutubeId(uri);
+            if (ytId != null) {
+                return "yt:" + ytId;
+            }
+        }
         StringBuilder sb = new StringBuilder();
         sb.append(uri.getScheme()).append("://").append(uri.getHost().toLowerCase());
         if (uri.getPort() != -1) sb.append(':').append(uri.getPort());
@@ -148,6 +187,25 @@ public class MediaService {
         if (path != null && !path.isEmpty()) sb.append(path);
         if (uri.getRawQuery() != null) sb.append('?').append(uri.getRawQuery());
         return sb.toString();
+    }
+
+    private String extractYoutubeId(URI uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        if (host.endsWith("youtu.be") && path.length() > 1) {
+            return path.substring(1).split("/")[0];
+        }
+        if (path.startsWith("/shorts/") && path.length() > 8) {
+            return path.substring(8).split("/")[0];
+        }
+        if (uri.getRawQuery() != null) {
+            for (String pair : uri.getRawQuery().split("&")) {
+                if (pair.startsWith("v=") && pair.length() > 2) {
+                    return pair.substring(2);
+                }
+            }
+        }
+        return null;
     }
 
     private String sha256(String s) {

@@ -24,8 +24,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -70,12 +71,16 @@ public class DownloadService {
     @PostConstruct
     void init() {
         int n = Math.max(1, props.maxConcurrentWorkers());
-        workers = Executors.newFixedThreadPool(n, r -> {
-            Thread t = new Thread(r, "qf-worker");
-            t.setDaemon(true);
-            return t;
-        });
-        log.info("worker pool started with {} workers", n);
+        int cap = Math.max(1, props.queueCapacity());
+        workers = new ThreadPoolExecutor(
+                n, n, 0L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(cap),
+                r -> {
+                    Thread t = new Thread(r, "qf-worker");
+                    t.setDaemon(true);
+                    return t;
+                });
+        log.info("worker pool started with {} workers (queue capacity {})", n, cap);
     }
 
     @PreDestroy
@@ -241,20 +246,35 @@ public class DownloadService {
             args.add("--ffmpeg-location");
             args.add(loc);
         }
+        File cacheDir = new File(props.storageDir(), "ytdlp-cache");
+        cacheDir.mkdirs();
+
         args.add("--no-playlist");
-        args.add("--extractor-args");
-        args.add("youtube:player_client=android,web");
+        args.add("--concurrent-fragments");
+        args.add("4");
+        args.add("--socket-timeout");
+        args.add("15");
+        args.add("--cache-dir");
+        args.add(cacheDir.getAbsolutePath());
+        if (Platform.YOUTUBE.name().equalsIgnoreCase(media.getPlatform())) {
+            args.add("--js-runtimes");
+            args.add("node");
+        }
         YtDlpExtractor.appendCookieArgs(args);
         args.add("--user-agent");
         args.add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
         args.add("-f");
-        String formatSpec = assertSafeFormatId(chosen.getFormatId());
+        String safeId = assertSafeFormatId(chosen.getFormatId());
+        String formatSpec = safeId;
         if (chosen.isHasVideo() && !chosen.isHasAudio()) {
-            formatSpec = formatSpec + "+bestaudio/best";
+            // Prefer AAC (m4a) audio for maximum MP4/Android compatibility, falling back to any bestaudio.
+            formatSpec = safeId + "+bestaudio[ext=m4a]/" + safeId + "+bestaudio/best";
         }
         args.add(formatSpec);
-        args.add("--merge-output-format");
-        args.add("mp4");
+        if (!"mp3".equals(container)) {
+            args.add("--merge-output-format");
+            args.add("mkv".equals(container) ? "mkv" : "mp4");
+        }
         args.add("-o");
         args.add(outFile.getAbsolutePath());
         args.add(sourceUrl);
@@ -310,10 +330,17 @@ public class DownloadService {
     }
 
     private void waitForOrCancelled(Process p, DownloadJob job) throws InterruptedException {
+        long deadlineMs = props.processTimeoutSeconds() > 0
+                ? System.currentTimeMillis() + props.processTimeoutSeconds() * 1000L
+                : Long.MAX_VALUE;
         while (p.isAlive()) {
             if (job.getStatus() == JobStatus.CANCELLED) {
                 SafeProcessRunner.destroyTree(p);
                 return;
+            }
+            if (System.currentTimeMillis() > deadlineMs) {
+                SafeProcessRunner.destroyTree(p);
+                throw new AppException(AppErrorCode.DOWNLOAD_FAILED, "Download timed out. Please try again.");
             }
             Thread.sleep(250);
         }

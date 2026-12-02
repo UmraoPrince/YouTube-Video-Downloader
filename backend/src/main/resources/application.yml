@@ -1,5 +1,14 @@
 server:
   port: ${PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript,image/svg+xml
+    min-response-size: 1024
+  tomcat:
+    threads:
+      max: 32
+      min-spare: 4
+    accept-count: 100
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
@@ -14,11 +23,11 @@ quickfetch:
   storage-dir: ${QUICKFETCH_STORAGE_DIR:${java.io.tmpdir}/quickfetch}
 
   # Access policy: the highest height (px) FREE users may download. Above this is PREMIUM.
-  free-max-height: 720
+  free-max-height: ${QUICKFETCH_FREE_MAX_HEIGHT:1080}
 
   # Concurrency / rate limits (anonymous MVP -> keyed by client IP)
   max-active-jobs-per-client: 2
-  max-concurrent-workers: 2          # worker pool size for extraction/processing
+  max-concurrent-workers: ${QUICKFETCH_MAX_WORKERS:3}          # worker pool size for extraction/processing
   queue-capacity: 50                 # bounded job queue
   max-requests-per-minute-per-client: 10   # analyze + create combined
 

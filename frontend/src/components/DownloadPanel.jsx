@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 import { UiState, uiStateFromJob } from '../stateMachine.js';
+import MediaPlayer from './MediaPlayer.jsx';
 
 function fmtBytes(n) {
   if (!n || n <= 0) return null;
@@ -14,12 +15,15 @@ function fmtEta(sec) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-export default function DownloadPanel({ media, format, onFinished }) {
+export default function DownloadPanel({ media, format, container, onFinished }) {
   const [ui, setUi] = useState(UiState.STARTING_DOWNLOAD);
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
+  const [showPlayer, setShowPlayer] = useState(true);
   const pollRef = useRef(null);
   const startedRef = useRef(false); // duplicate-click guard (Section 22)
+
+  const targetContainer = container || (format.type === 'AUDIO' ? 'mp3' : 'mp4');
 
   const triggerBrowserDownload = (url, filename) => {
     try {
@@ -73,7 +77,7 @@ export default function DownloadPanel({ media, format, onFinished }) {
           mediaId: media.mediaId,
           formatId: format.formatId,
           quality: format.height ?? undefined,
-          container: format.type === 'AUDIO' ? 'mp3' : 'mp4',
+          container: targetContainer,
         });
         setJob({ jobId: res.jobId, status: 'QUEUED' });
         startPolling(res.jobId);
@@ -90,15 +94,19 @@ export default function DownloadPanel({ media, format, onFinished }) {
     try { await api.cancel(job.jobId); } catch {}
   };
 
-  const pct = job && job.progressPercent >= 0 ? job.progressPercent : null;
-  const active = ui === UiState.DOWNLOADING || ui === UiState.PROCESSING;
+  const rawPct = job?.progressPercent ?? job?.progress;
+  const pct = rawPct != null && rawPct >= 0 ? rawPct : null;
+  const downloaded = job?.downloadedBytes ?? job?.downloaded;
+  const total = job?.totalBytes ?? job?.total;
+  const speedText = job?.speedBytesPerSec > 0 ? `${fmtBytes(job.speedBytesPerSec)}/s` : job?.speed;
+  const active = ui === UiState.STARTING_DOWNLOAD || ui === UiState.DOWNLOADING || ui === UiState.PROCESSING;
 
   return (
     <div className="download-panel" aria-live="polite">
       {active && (
         <>
           <div className="stage-label">
-            {ui === UiState.PROCESSING ? 'Preparing your file…' : 'Downloading…'}
+            {ui === UiState.PROCESSING ? 'Merging / converting your file…' : 'Downloading…'}
           </div>
           <div className="bar" role="progressbar"
                aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
@@ -106,10 +114,10 @@ export default function DownloadPanel({ media, format, onFinished }) {
           </div>
           <p className="stats">
             {pct != null && <span>{pct}%</span>}
-            {job?.totalBytes > 0 && (
-              <span>{fmtBytes(job.downloadedBytes)} / {fmtBytes(job.totalBytes)}</span>
+            {total > 0 && (
+              <span>{fmtBytes(downloaded)} / {fmtBytes(total)}</span>
             )}
-            {job?.speedBytesPerSec > 0 && <span>{fmtBytes(job.speedBytesPerSec)}/s</span>}
+            {speedText && <span>{speedText}</span>}
             {job?.etaSeconds != null && ui === UiState.DOWNLOADING && (
               <span>ETA {fmtEta(job.etaSeconds)}</span>
             )}
@@ -119,19 +127,32 @@ export default function DownloadPanel({ media, format, onFinished }) {
       )}
 
       {ui === UiState.COMPLETED && job && (
-        <div className="done" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p className="ok">🎉 Download complete! Saved to your device.</p>
-          <a
-            className="primary"
-            href={api.fileUrl(job.jobId)}
-            download={job.outputFilename}
-            style={{ textAlign: 'center', display: 'block' }}
-          >
-            📥 Click here to Download Again ({job.outputFilename})
-          </a>
-          <button className="secondary" onClick={() => onFinished?.(job.jobId)}>
-            Download Another Video
-          </button>
+        <div className="done">
+          <p className="ok">Download complete! Ready to play or save.</p>
+
+          {showPlayer && (
+            <MediaPlayer
+              src={api.fileUrl(job.jobId, true)}
+              title={job.outputFilename || media.title}
+              isAudio={targetContainer === 'mp3' || format.type === 'AUDIO'}
+            />
+          )}
+
+          <div className="done-actions">
+            <a
+              className="primary"
+              href={api.fileUrl(job.jobId)}
+              download={job.outputFilename || `media.${targetContainer}`}
+            >
+              Download ({job.outputFilename || `media.${targetContainer}`})
+            </a>
+            <button className="secondary" onClick={() => setShowPlayer((v) => !v)}>
+              {showPlayer ? 'Hide Player' : 'Play in Browser'}
+            </button>
+            <button className="secondary" onClick={() => onFinished?.(job.jobId)}>
+              Download Another Video
+            </button>
+          </div>
         </div>
       )}
 

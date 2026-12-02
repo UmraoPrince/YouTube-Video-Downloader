@@ -36,6 +36,9 @@ public class YtDlpExtractor implements MediaExtractor {
 
     @Override
     public ExtractionResult extractMetadata(URI url, Platform platform) {
+        File cacheDir = new File(props.storageDir(), "ytdlp-cache");
+        cacheDir.mkdirs();
+
         // Build argv safely. The URL is ONE argument. No user-controlled flags.
         List<String> args = new ArrayList<>(List.of(
                 props.ytdlpBinary(),
@@ -43,10 +46,16 @@ public class YtDlpExtractor implements MediaExtractor {
                 "--dump-single-json",   // full JSON incl. formats
                 "--skip-download",
                 "--no-warnings",
-                "--extractor-retries", "3",
-                "--extractor-args", "youtube:player_client=android,web",
+                "--no-check-formats",
+                "--socket-timeout", "15",
+                "--extractor-retries", "1",
+                "--cache-dir", cacheDir.getAbsolutePath(),
                 "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
         ));
+        if (platform == Platform.YOUTUBE) {
+            args.add("--js-runtimes");
+            args.add("node");
+        }
 
         appendCookieArgs(args);
         args.add(url.toString());
@@ -161,9 +170,10 @@ public class YtDlpExtractor implements MediaExtractor {
         Integer width = f.hasNonNull("width") ? Integer.valueOf(f.get("width").asInt()) : null;
         String ext = f.hasNonNull("ext") ? f.get("ext").asText() : null;
         Long filesize = null;
+        boolean isM3u8 = f.hasNonNull("protocol") && f.get("protocol").asText().contains("m3u8");
         if (f.hasNonNull("filesize")) {
             filesize = f.get("filesize").asLong();
-        } else if (f.hasNonNull("filesize_approx")) {
+        } else if (!isM3u8 && f.hasNonNull("filesize_approx")) {
             filesize = f.get("filesize_approx").asLong();
         }
         String id = f.hasNonNull("format_id") ? f.get("format_id").asText() : null;

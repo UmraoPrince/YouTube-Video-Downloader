@@ -1,6 +1,6 @@
 # QuickFetch — one-page fast media downloader (MVP)
 
-Paste a supported public media URL → analyze → pick quality → download. Free users get up to 480p; 720p and above are locked as Premium. No accounts, no payments, no dashboard — by design.
+Paste a supported public media URL → analyze → pick quality → download. Free users get up to 1080p; above 1080p is locked as Premium. No accounts, no payments, no dashboard — by design.
 
 Three parts:
 

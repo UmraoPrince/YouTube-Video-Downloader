@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.princemediaplayer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.example.princemediaplayer"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+def media3_version = "1.11.1"
+
+dependencies {
+    implementation "androidx.media3:media3-exoplayer:$media3_version"
+    implementation "androidx.media3:media3-ui:$media3_version"
+
+    // HLS (.m3u8) streaming
+    implementation "androidx.media3:media3-exoplayer-hls:$media3_version"
+
+    // DASH (.mpd) streaming
+    implementation "androidx.media3:media3-exoplayer-dash:$media3_version"
+}

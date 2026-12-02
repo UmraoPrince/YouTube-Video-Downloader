@@ -37,7 +37,8 @@ export const api = {
   cancel: (jobId) =>
     request(`/api/v1/downloads/${jobId}/cancel`, { method: 'POST' }),
 
-  fileUrl: (jobId) => `${BASE}/api/v1/downloads/${jobId}/file`,
+  fileUrl: (jobId, inline = false) =>
+    `${BASE}/api/v1/downloads/${jobId}/file${inline ? '?inline=1' : ''}`,
 
   feedback: ({ jobId, rating, comment }) =>
     request('/api/v1/feedback', {

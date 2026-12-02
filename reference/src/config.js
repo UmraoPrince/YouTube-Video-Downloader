@@ -1,7 +1,7 @@
 // Centralized configuration (mirrors backend application.yml). No magic numbers in logic.
 export const CONFIG = {
   storageDir: process.env.QF_STORAGE_DIR || '/tmp/quickfetch-ref',
-  freeMaxHeight: parseInt(process.env.QF_FREE_MAX_HEIGHT || '480', 10),
+  freeMaxHeight: parseInt(process.env.QF_FREE_MAX_HEIGHT || '1080', 10),
   maxActiveJobsPerClient: 2,
   maxConcurrentWorkers: 2,
   maxRequestsPerMinutePerClient: 10,

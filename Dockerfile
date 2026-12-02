@@ -58,19 +58,22 @@ RUN apt-get update && \
 
 WORKDIR /app
 
-# Ensure directories for media temporary storage exist
-RUN mkdir -p /tmp/quickfetch /app/storage && chmod 777 /tmp/quickfetch /app/storage
+# Ensure directories for media temporary storage and yt-dlp player cache exist
+RUN mkdir -p /tmp/quickfetch/ytdlp-cache /app/storage && chmod -R 777 /tmp/quickfetch /app/storage
 
 # Copy built JAR containing both Backend & Frontend from builder stage
 COPY --from=backend-builder /build/target/quickfetch-backend-*.jar /app/app.jar
 
-# Render injects $PORT (defaults to 8080 if running locally or standalone)
+# Railway / Render inject $PORT (defaults to 8080 if running locally or standalone).
+# Leave ~45% container RAM for yt-dlp, Node.js, and ffmpeg 1080p merging to prevent swap/OOM slowdowns.
 ENV PORT=8080 \
     QUICKFETCH_YTDLP=yt-dlp \
     QUICKFETCH_FFMPEG=ffmpeg \
     QUICKFETCH_FFPROBE=ffprobe \
     QUICKFETCH_STORAGE_DIR=/tmp/quickfetch \
-    JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"
+    QUICKFETCH_FREE_MAX_HEIGHT=1080 \
+    QUICKFETCH_MAX_WORKERS=3 \
+    JAVA_OPTS="-XX:+UseContainerSupport -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=55.0 -XX:+UseG1GC -Djava.security.egd=file:/dev/./urandom"
 
 EXPOSE 8080
 

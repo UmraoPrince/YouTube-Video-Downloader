@@ -134,12 +134,59 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: flex; gap: 14px; flex-wrap: wrap;
   color: var(--muted); font-size: 13px; margin: 0;
 }
+.done { display: flex; flex-direction: column; gap: 12px; }
 .done .ok { color: var(--ok); margin: 0; font-weight: 600; }
+.done-actions { display: flex; flex-direction: column; gap: 8px; }
 .done a.primary {
-  display: inline-block; text-decoration: none; color: #fff;
-  padding: 12px 18px; border-radius: var(--radius);
+  display: block; text-align: center; text-decoration: none; color: #fff;
+  padding: 12px 18px; border-radius: var(--radius); font-weight: 600;
 }
 .cancelled p { margin: 0; color: var(--muted); }
+
+/* Mode tabs & container selector */
+.mode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.mode-tabs button {
+  flex: 1; min-width: 180px;
+  background: var(--panel); color: var(--muted);
+  border: 1px solid #2a3345; font-size: 14px; font-weight: 500;
+}
+.mode-tabs button.active {
+  background: var(--panel-2); color: var(--text); border-color: var(--accent);
+}
+
+.container-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-top: 10px; flex-wrap: wrap;
+}
+.container-label { color: var(--muted); font-size: 13px; }
+.container-pills { display: flex; gap: 6px; }
+.pill {
+  background: var(--panel); color: var(--muted);
+  padding: 6px 12px; font-size: 12px; font-weight: 600;
+  border: 1px solid #2a3345;
+}
+.pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Built-in Media Player */
+.player-section { display: flex; flex-direction: column; gap: 12px; }
+.secondary.big { width: 100%; padding: 13px; font-weight: 500; }
+.player-card {
+  background: #090c10; border: 1px solid #263043;
+  border-radius: var(--radius); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.player-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; background: var(--panel-2);
+}
+.player-title {
+  font-size: 13px; font-weight: 600; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ghost.small { padding: 4px 10px; font-size: 12px; }
+.video-el { width: 100%; max-height: 360px; background: #000; display: block; }
+.audio-el { width: 100%; padding: 14px; background: #101522; display: block; }
+.player-err { margin: 0; padding: 10px 14px; color: #ffb4b4; font-size: 13px; }
 
 /* Errors */
 .error-box {

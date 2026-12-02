@@ -6,30 +6,45 @@ function fmtSize(bytes) {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(0)} MB`;
 }
 
-export default function FormatSelector({ formats, selected, onSelect }) {
+export default function FormatSelector({ formats, selected, onSelect, container, onContainerChange }) {
   const [tab, setTab] = useState('video');
   const list = formats.filter((f) => (tab === 'audio' ? f.type === 'AUDIO' : f.type === 'VIDEO'));
+
+  const switchTab = (nextTab) => {
+    setTab(nextTab);
+    const nextList = formats.filter((f) => (nextTab === 'audio' ? f.type === 'AUDIO' : f.type === 'VIDEO'));
+    const firstUnlocked = nextList.find((f) => !f.premium) || null;
+    if (firstUnlocked) {
+      onSelect(firstUnlocked);
+      onContainerChange?.(nextTab === 'audio' ? 'mp3' : 'mp4');
+    }
+  };
+
+  const containerOptions = tab === 'audio' ? ['mp3'] : ['mp4', 'mkv', 'webm'];
 
   return (
     <div className="format-selector">
       <div className="tabs" role="tablist">
         <button
+          type="button"
           role="tab"
           aria-selected={tab === 'video'}
           className={tab === 'video' ? 'active' : ''}
-          onClick={() => setTab('video')}
+          onClick={() => switchTab('video')}
         >
           Video
         </button>
         <button
+          type="button"
           role="tab"
           aria-selected={tab === 'audio'}
           className={tab === 'audio' ? 'active' : ''}
-          onClick={() => setTab('audio')}
+          onClick={() => switchTab('audio')}
         >
           Audio
         </button>
       </div>
+
       <ul className="formats" role="listbox" aria-label="Available qualities">
         {list.length === 0 && <li className="empty">No options in this tab.</li>}
         {list.map((f) => {
@@ -38,6 +53,7 @@ export default function FormatSelector({ formats, selected, onSelect }) {
           return (
             <li key={f.formatId}>
               <button
+                type="button"
                 role="option"
                 aria-selected={isSel}
                 disabled={locked}
@@ -46,7 +62,8 @@ export default function FormatSelector({ formats, selected, onSelect }) {
               >
                 <span className="q">{f.quality || 'auto'}</span>
                 <span className="detail">
-                  {f.extension.toUpperCase()}
+                  {(f.extension || '').toUpperCase()}
+                  {f.fps && Number(f.fps) > 30 ? ` · ${f.fps}fps` : ''}
                   {fmtSize(f.estimatedSize) ? ` · ${fmtSize(f.estimatedSize)}` : ''}
                 </span>
                 {locked && (
@@ -59,8 +76,25 @@ export default function FormatSelector({ formats, selected, onSelect }) {
           );
         })}
       </ul>
+
+      <div className="container-row">
+        <span className="container-label">Output format:</span>
+        <div className="container-pills">
+          {containerOptions.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`pill ${container === c ? 'active' : ''}`}
+              onClick={() => onContainerChange?.(c)}
+            >
+              {c.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {formats.some((f) => f.premium) && (
-        <p className="lock-note">Qualities above 720p require Premium.</p>
+        <p className="lock-note">Qualities above 1080p require Premium.</p>
       )}
     </div>
   );

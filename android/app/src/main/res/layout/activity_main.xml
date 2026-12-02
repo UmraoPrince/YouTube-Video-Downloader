@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#101522">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:padding="22dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextView
+            android:text="PRINCE MEDIA"
+            android:textColor="#FFFFFF"
+            android:textSize="27sp"
+            android:textStyle="bold"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:text="Your personal video library (up to 1080p)"
+            android:textColor="#AAB4C8"
+            android:textSize="14sp"
+            android:layout_marginTop="5dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <EditText
+            android:id="@+id/videoUrl"
+            android:hint="Paste YouTube / Instagram / Facebook or direct video URL"
+            android:inputType="textUri"
+            android:textColor="#FFFFFF"
+            android:hintTextColor="#AAB4C8"
+            android:layout_marginTop="24dp"
+            android:padding="14dp"
+            android:backgroundTint="#8B9BB8"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <EditText
+            android:id="@+id/backendUrl"
+            android:hint="Backend API URL (e.g. http://10.0.2.2:8080)"
+            android:inputType="textUri"
+            android:textColor="#D6E0F5"
+            android:hintTextColor="#7A869E"
+            android:textSize="13sp"
+            android:layout_marginTop="10dp"
+            android:padding="12dp"
+            android:backgroundTint="#50607D"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/analyzeButton"
+            android:text="Fetch Qualities (Up to 1080p)"
+            android:layout_marginTop="14dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/playUrlButton"
+            android:text="Play Online Video"
+            android:layout_marginTop="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/downloadButton"
+            android:text="Download Video"
+            android:layout_marginTop="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/localButton"
+            android:text="Open Local Video"
+            android:layout_marginTop="10dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:id="@+id/progressContainer"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:layout_marginTop="18dp"
+            android:padding="14dp"
+            android:background="#1A2236"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/statusText"
+                android:text="Preparing..."
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <ProgressBar
+                android:id="@+id/downloadProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:max="100"
+                android:progress="0"
+                android:layout_marginTop="10dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/cancelJobButton"
+                android:text="Cancel Download"
+                android:layout_marginTop="10dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+        </LinearLayout>
+
+        <TextView
+            android:text="Supported: MP4, HLS, DASH &amp; public YouTube / Instagram / Facebook (up to 1080p)"
+            android:textColor="#AAB4C8"
+            android:layout_marginTop="24dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+    </LinearLayout>
+</ScrollView>

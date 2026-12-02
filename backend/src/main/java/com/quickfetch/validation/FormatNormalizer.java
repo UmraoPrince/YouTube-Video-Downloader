@@ -45,13 +45,33 @@ public class FormatNormalizer {
         List<MediaFormat> result = new ArrayList<>(byHeight.values());
         result.sort(Comparator.comparingInt(MediaFormat::getHeight).reversed());
 
-        // Attach audio-only options at the end (e.g. MP3 extraction), labelled "audio".
+        // Attach deduplicated audio-only options (best per extension, preferring non-DRC), labelled "audio".
+        Map<String, MediaFormat> bestAudioByExt = new LinkedHashMap<>();
         for (MediaFormat a : audioOptions) {
             a.setQuality("audio");
             a.setType("AUDIO");
-            result.add(a);
+            String ext = a.getExtension() == null ? "audio" : a.getExtension().toLowerCase();
+            if ("mp4".equals(ext) && a.getEstimatedSize() == null) {
+                // Skip m3u8 audio-only stubs without size when direct streams exist unless nothing else exists.
+                bestAudioByExt.putIfAbsent(ext, a);
+                continue;
+            }
+            MediaFormat prev = bestAudioByExt.get(ext);
+            if (prev == null || isBetterAudioCandidate(a, prev)) {
+                bestAudioByExt.put(ext, a);
+            }
         }
+        result.addAll(bestAudioByExt.values());
         return result;
+    }
+
+    private boolean isBetterAudioCandidate(MediaFormat candidate, MediaFormat current) {
+        boolean candDrc = candidate.getFormatId() != null && candidate.getFormatId().contains("-drc");
+        boolean curDrc = current.getFormatId() != null && current.getFormatId().contains("-drc");
+        if (candDrc != curDrc) return !candDrc;
+        long cs = candidate.getEstimatedSize() == null ? -1 : candidate.getEstimatedSize();
+        long rs = current.getEstimatedSize() == null ? -1 : current.getEstimatedSize();
+        return cs > rs;
     }
 
     /** Prefer mp4 container, then larger known size, then presence of both streams. */
