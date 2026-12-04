@@ -35,7 +35,7 @@ RUN mvn clean package -DskipTests -B
 # ==========================================
 # Stage 3: Production runtime image
 # ==========================================
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:21-jre-noble
 
 # Install curl, ca-certificates, python3 (for yt-dlp), ffmpeg (includes ffprobe), and nodejs (for YouTube JS challenge solving)
 RUN apt-get update && \
